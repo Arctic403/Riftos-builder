@@ -13,6 +13,11 @@ on:
         required: false
         default: ''
         type: string
+      instrumentation:
+        description: Build optional release instrumentation APK (private publication only)
+        required: false
+        default: false
+        type: boolean
       publish:
         description: Return the APK to private RiftOS as a prerelease
         required: true
@@ -155,6 +160,29 @@ jobs:
       - name: Build RiftOS APK
         run: bash worker/scripts/riftos-build.sh source
 
+      - name: Build optional instrumentation APK
+        if: ${{ inputs.instrumentation }}
+        run: |
+          set -euo pipefail
+          test "$PUBLISH" = true || { echo 'Instrumentation requires private publication.' >&2; exit 1; }
+          LOG="$RUNNER_TEMP/riftos-private-logs"
+          OUT="$RUNNER_TEMP/riftos-output"
+          timeout --signal=TERM --kill-after=30s 15m gradle -p source/android --no-daemon --stacktrace -PriftInstrumentation=true :app:assembleReleaseAndroidTest >"$LOG/instrumentation-build.log" 2>&1
+          mapfile -t apks < <(find source/android/app/build/outputs/apk/androidTest/release -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/zipalign" -f 4 "${apks[0]}" "$RUNNER_TEMP/instrumentation-aligned.apk"
+          "$BT/apksigner" sign --ks "$RIFT_SIGN_STORE" --ks-key-alias "$RIFT_SIGN_ALIAS" --ks-pass env:RIFT_SIGN_STORE_PASS --key-pass env:RIFT_SIGN_KEY_PASS --out "$OUT/RiftOS-Android-instrumentation.apk" "$RUNNER_TEMP/instrumentation-aligned.apk"
+          "$BT/apksigner" verify --print-certs "$OUT/RiftOS-Android-instrumentation.apk" >"$LOG/instrumentation-signature.log"
+          "$BT/apksigner" verify --print-certs "$OUT/RiftOS-Android-debug.apk" >"$LOG/instrumentation-target-signature.log"
+          target_cert="$(grep -E '^Signer #1 certificate SHA-256 digest: [0-9a-fA-F]{64}$' "$LOG/instrumentation-target-signature.log")"
+          test_cert="$(grep -E '^Signer #1 certificate SHA-256 digest: [0-9a-fA-F]{64}$' "$LOG/instrumentation-signature.log")"
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$LOG/instrumentation-target-signature.log")" -eq 1
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$LOG/instrumentation-signature.log")" -eq 1
+          test "$target_cert" = "$test_cert"
+          "$BT/zipalign" -c 4 "$OUT/RiftOS-Android-instrumentation.apk"
+          (cd "$OUT" && sha256sum RiftOS-Android-instrumentation.apk > RiftOS-Android-instrumentation.sha256)
+
       - name: Publish APK to private RiftOS prerelease
         if: ${{ success() && env.PUBLISH == 'true' }}
         env:
@@ -191,6 +219,10 @@ jobs:
             sleep $((attempt * 2))
           done
           test "$uploaded" = true || { echo 'APK upload failed after 3 attempts.' | tee -a "$PUBLISH_LOG" >&2; exit 1; }
+
+          if [ "${{ inputs.instrumentation }}" = true ]; then
+            gh release upload "$TAG" "$RUNNER_TEMP/riftos-output/RiftOS-Android-instrumentation.apk" "$RUNNER_TEMP/riftos-output/RiftOS-Android-instrumentation.sha256" --repo Arctic403/RiftOS >>"$PUBLISH_LOG" 2>&1
+          fi
 
           trap - ERR
           echo "Private RiftOS prerelease published successfully." >>"$PUBLISH_LOG"
