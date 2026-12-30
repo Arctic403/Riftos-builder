@@ -373,31 +373,59 @@ if [ -f "$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftNativeExecutio
   test "$(unzip -p "$APK" "$probe_entry" | sha256sum | cut -d ' ' -f 1)" = "$probe_sha"
   forbid_entry '^lib/(arm64-v8a|x86|x86_64)/libriftg4c_exec\.so$'
   require_dex_string 'Lcom/riftos/app/RiftNativeExecutionProbeService;' 'fixed Host execution probe'
-  python3 - "$manifest_tree" <<'PY'
+  if ! python3 - "$manifest_tree" <<'PY'
 import re
 import sys
-lines = sys.argv[1].splitlines()
-services = []
-for i, line in enumerate(lines):
-    if not re.match(r"^\s*E: service(?:\s|$)", line):
+
+def verify(tree):
+    services = []
+    current = None
+    for line in tree.splitlines():
+        element = re.match(r"^(\s*)E:\s*(\S+)", line)
+        if element:
+            current = {} if element.group(2) == "service" else None
+            if current is not None:
+                services.append(current)
+            continue
+        if current is None:
+            continue
+        attr = re.match(r"^\s*A:\s*(?:android:|http://schemas.android.com/apk/res/android:)(name|exported|process)(?:\([^)]*\))?\s*=\s*(.*)$", line)
+        if attr:
+            current.setdefault(attr.group(1), []).append(attr.group(2).strip())
+    def string_value(raw):
+        match = re.fullmatch(r'(?:"([^"]*)"|([^\s"]+))(?:\s+\(Raw: "[^"]*"\))?', raw)
+        return (match.group(1) if match.group(1) is not None else match.group(2)) if match else None
+    names = {".RiftNativeExecutionProbeService", "com.riftos.app.RiftNativeExecutionProbeService"}
+    matches = [s for s in services if any(string_value(x) in names for x in s.get("name", []))]
+    if len(matches) != 1 or len(matches[0].get("name", [])) != 1:
+        raise ValueError("expected exactly one probe service")
+    attrs = matches[0]
+    exported = attrs.get("exported", [])
+    if len(exported) != 1 or not re.fullmatch(r"(?:\(type 0x12\)\s*)?(?:0x0+|false)", exported[0]):
+        raise ValueError("service must be non-exported")
+    process = attrs.get("process", [])
+    if len(process) != 1 or string_value(process[0]) != ":riftNativeExecutionProbe":
+        raise ValueError("wrong worker process")
+
+# Synthetic regression fixtures; actual compiled output remains the authority.
+fixture = '  E: service (line=1)\n    A: android:name(0x01010003)=".RiftNativeExecutionProbeService"\n    A: android:exported(0x01010010)=(type 0x12)0x0\n    A: android:process(0x01010011)=":riftNativeExecutionProbe"\n'
+verify(fixture)
+verify(fixture.replace('".RiftNativeExecutionProbeService"', 'com.riftos.app.RiftNativeExecutionProbeService').replace('":riftNativeExecutionProbe"', ':riftNativeExecutionProbe').replace('(type 0x12)0x0', 'false'))
+for invalid in ("", fixture + fixture, fixture.replace("0x0\n", "0xffffffff\n"), fixture.replace(":riftNativeExecutionProbe", ":wrong"), fixture.replace("    A: android:exported(0x01010010)=(type 0x12)0x0\n", ""), fixture.replace("    A: android:process", "    E: meta-data\n      A: android:process")):
+    try:
+        verify(invalid)
+    except ValueError:
         continue
-    indent = len(line) - len(line.lstrip())
-    attrs = []
-    for child in lines[i+1:]:
-        if child.strip() and len(child) - len(child.lstrip()) <= indent:
-            break
-        if re.match(r"^\s*A: android:", child):
-            attrs.append(child.strip())
-    if any(re.search(r'android:name(?:\([^)]*\))?="(?:com\.riftos\.app)?\.RiftNativeExecutionProbeService"', x) for x in attrs):
-        services.append(attrs)
-if len(services) != 1:
-    raise SystemExit("APK probe gate: expected exactly one probe service")
-attrs = services[0]
-if not any(re.search(r'android:exported(?:\([^)]*\))?=(?:\(type 0x12\))?(?:0x0+|false)(?:\s|$)', x) for x in attrs):
-    raise SystemExit("APK probe gate: service must be non-exported")
-if not any(re.search(r'android:process(?:\([^)]*\))?=":riftNativeExecutionProbe"', x) for x in attrs):
-    raise SystemExit("APK probe gate: wrong worker process")
+    raise SystemExit("APK probe gate: regression self-test failed")
+try:
+    verify(sys.argv[1])
+except ValueError as exc:
+    raise SystemExit("APK probe gate: " + str(exc))
 PY
+  then
+    printf '%s\n' 'Observed compiled manifest:' "$manifest_tree" >&2
+    exit 1
+  fi
 else
   forbid_entry '^lib/[^/]+/libriftg4c_exec\.so$'
 fi
