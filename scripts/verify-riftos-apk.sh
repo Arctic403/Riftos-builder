@@ -363,6 +363,45 @@ if ! grep -Fq ':riftJvmToolHot' <<<"$manifest_tree"; then
   exit 1
 fi
 
+# Conditional Host probe gate: older rollback source remains buildable.
+probe_source="android/app/src/main/jniLibs/armeabi-v7a/libriftg4c_exec.so"
+probe_entry="lib/armeabi-v7a/libriftg4c_exec.so"
+probe_sha="6232e8e17554056724b899638494428a9de413f3a1c296899b510dd4e307664f"
+if [ -f "$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftNativeExecutionProbeService.kt" ]; then
+  require_matches_source "$probe_entry" "$probe_source"
+  test "$(sha256sum "$SOURCE_DIR/$probe_source" | cut -d ' ' -f 1)" = "$probe_sha"
+  test "$(unzip -p "$APK" "$probe_entry" | sha256sum | cut -d ' ' -f 1)" = "$probe_sha"
+  forbid_entry '^lib/(arm64-v8a|x86|x86_64)/libriftg4c_exec\.so$'
+  require_dex_string 'Lcom/riftos/app/RiftNativeExecutionProbeService;' 'fixed Host execution probe'
+  python3 - "$manifest_tree" <<'PY'
+import re
+import sys
+lines = sys.argv[1].splitlines()
+services = []
+for i, line in enumerate(lines):
+    if not re.match(r"^\s*E: service(?:\s|$)", line):
+        continue
+    indent = len(line) - len(line.lstrip())
+    attrs = []
+    for child in lines[i+1:]:
+        if child.strip() and len(child) - len(child.lstrip()) <= indent:
+            break
+        if re.match(r"^\s*A: android:", child):
+            attrs.append(child.strip())
+    if any(re.search(r'android:name(?:\([^)]*\))?="(?:com\.riftos\.app)?\.RiftNativeExecutionProbeService"', x) for x in attrs):
+        services.append(attrs)
+if len(services) != 1:
+    raise SystemExit("APK probe gate: expected exactly one probe service")
+attrs = services[0]
+if not any(re.search(r'android:exported(?:\([^)]*\))?=(?:\(type 0x12\))?(?:0x0+|false)(?:\s|$)', x) for x in attrs):
+    raise SystemExit("APK probe gate: service must be non-exported")
+if not any(re.search(r'android:process(?:\([^)]*\))?=":riftNativeExecutionProbe"', x) for x in attrs):
+    raise SystemExit("APK probe gate: wrong worker process")
+PY
+else
+  forbid_entry '^lib/[^/]+/libriftg4c_exec\.so$'
+fi
+
 badging="$($AAPT2 dump badging "$APK")"
 if grep -Fq 'application-debuggable' <<<"$badging"; then
   echo 'APK smoke check failed: release APK is marked debuggable.' >&2
