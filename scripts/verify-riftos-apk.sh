@@ -445,6 +445,25 @@ else
   forbid_entry '^lib/[^/]+/librift_nb401b_read\.so$'
 fi
 
+# NB4.01C: exact installer-owned ARM32 write proof; preserve rollback builds.
+write_probe_source="android/app/src/main/jniLibs/armeabi-v7a/librift_nb401c_write.so"
+write_probe_entry="lib/armeabi-v7a/librift_nb401c_write.so"
+write_probe_sha="a7d5eb313e6763cd5b356c28fe1a7b9a657895fc3013e520aac73f282aee4c49"
+write_probe_runner="$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftNativeWriteExecution.kt"
+write_probe_coordinator="$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftNativeWriteCoordinator.kt"
+if [ -f "$write_probe_runner" ] || [ -f "$write_probe_coordinator" ]; then
+  test -f "$write_probe_runner"
+  test -f "$write_probe_coordinator"
+  require_matches_source "$write_probe_entry" "$write_probe_source"
+  test "$(wc -c < "$SOURCE_DIR/$write_probe_source" | tr -d '[:space:]')" = 5336
+  test "$(sha256sum "$SOURCE_DIR/$write_probe_source" | cut -d ' ' -f 1)" = "$write_probe_sha"
+  test "$(unzip -p "$APK" "$write_probe_entry" | sha256sum | cut -d ' ' -f 1)" = "$write_probe_sha"
+  forbid_entry '^lib/(arm64-v8a|x86|x86_64)/librift_nb401c_write\.so$'
+else
+  test ! -e "$SOURCE_DIR/$write_probe_source"
+  forbid_entry '^lib/[^/]+/librift_nb401c_write\.so$'
+fi
+
 badging="$($AAPT2 dump badging "$APK")"
 if grep -Fq 'application-debuggable' <<<"$badging"; then
   echo 'APK smoke check failed: release APK is marked debuggable.' >&2
