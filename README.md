@@ -10,6 +10,10 @@ The user still manually triggers `RiftOS Private Build Worker` with `source_ref=
 
 # RiftOS Builder — manually triggered signed Android host APK
 
+## 2026-12-31 — RHC.02E terminal probe candidate
+
+Conditional source checks require router/dispatcher markers and both regression sources when the terminal router is present. Signed APK checks require its class, probe schema and fixture marker. Historical Host refs without the router remain supported. Three script SHA-256 readbacks and 11 Host marker assertions passed; Python/Bash suite execution, Kotlin compilation, signed APK and physical ARM32 qualification remain pending. No workflow or signing changes. Host Records revision 6c20b7e17d3d826172b5956b28836dcaca388829c2f1452a0a16dd68af08a2a4 is a source candidate, not a deployed build.
+
 ## 2026-11-12 — Fix false-positive Android package permission preflight
 
 The manual worker build for Host commit `e61a083206a3` (Actions run

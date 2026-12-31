@@ -198,5 +198,23 @@ for marker in (
     if marker == "verifyNativeGenericToolSource":
         expect(js_tests, marker, "source regression fixture missing")
 
+# Terminal probe is optional for historical Host refs; when present require its
+# integration and authored regressions. These are source checks, not execution.
+terminal_path = shell_path.with_name("RiftTerminalRouter.kt")
+if terminal_path.exists() or 'RiftTerminalRouter' in shell:
+    terminal = terminal_path.read_text(encoding="utf-8")
+    for marker in ("RiftTerminalRouter.matches(raw)", "RiftTerminalRouter.parse(raw)",
+                   "else tokenize(raw)", '"executionOk"', '"exitCode"',
+                   "rift.terminal-probe/1", "terminal list"):
+        expect(shell, marker, "terminal dispatcher contract missing: " + marker)
+    for marker in ("MAX_BYTES", "MAX_ARGS", "canonicalFile", "terminal-probe"):
+        expect(terminal, marker, "terminal router contract missing: " + marker)
+    for relative in (
+        "android/app/src/test/java/com/riftos/app/RiftTerminalRouterTest.kt",
+        "android/app/src/androidTest/java/com/riftos/app/RiftTerminalDispatcherTest.kt",
+    ):
+        if not (root / relative).is_file():
+            fail("terminal regression source missing: " + relative)
+
 print("PASS: native RiftShell Generic Tool CLI uses selected Core consent and "
       "bounded provider-only requests (source/contract checks)")

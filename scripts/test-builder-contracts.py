@@ -331,4 +331,10 @@ for name, metadata, should_pass in fixtures:
             " returned " + str(result.returncode) + ": " + result.stderr.strip()
         )
 
+for marker in ("RiftTerminalRouter.matches(raw)", "RiftTerminalRouter.parse(raw)",
+               "RiftTerminalDispatcherTest.kt", "RiftTerminalRouterTest.kt"):
+    require(NATIVE_TOOL, marker, "terminal source contract")
+for marker in ("Lcom/riftos/app/RiftTerminalRouter;", "rift.terminal-probe/1"):
+    require(VERIFY, marker, "terminal signed DEX contract")
+
 print("PASS: host-only RiftOS Builder contracts, user-manual sign, DEX and Recovery integrity")

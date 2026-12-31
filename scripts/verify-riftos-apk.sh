@@ -594,6 +594,13 @@ require_dex_string 'tool-file-status' 'native tool file status Core opcode'
 require_dex_string 'tool-file-cancel' 'native tool file cancel Core opcode'
 
 
+# RHC.02E: conditional for historical Host source refs.
+if [ -f "$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftTerminalRouter.kt" ]; then
+  require_dex_string 'Lcom/riftos/app/RiftTerminalRouter;' 'terminal router class'
+  require_dex_string 'rift.terminal-probe/1' 'terminal probe response schema'
+  require_dex_string 'terminal-probe' 'terminal deterministic fixture'
+fi
+
 # Generic MCP event-bus and relay diagnostics must survive in the signed DEX.
 # cli.* markers are intentionally preserved relay wire compatibility, not CLI execution.
 for marker in 'mcp.event-bus' 'mcp.relay' 'event.created' 'cli.event.send' 'relay.ready' 'cli.replay.request' 'cli.replay.send' 'cli.ack'; do
