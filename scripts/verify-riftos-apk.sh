@@ -599,6 +599,13 @@ if [ -f "$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftTerminalRouter
   require_dex_string 'Lcom/riftos/app/RiftTerminalRouter;' 'terminal router class'
   require_dex_string 'rift.terminal-probe/1' 'terminal probe response schema'
   require_dex_string 'terminal-probe' 'terminal deterministic fixture'
+  if grep -Fq 'interface RiftShellPlatformServicesV5' "$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftShellComponentAbiV1.kt"; then
+    require_dex_string 'Lcom/riftos/app/RiftShellPlatformServicesV5;' 'optional asynchronous terminal ABI'
+    require_dex_string 'rift.terminal-job-request/1' 'async terminal request schema'
+    require_dex_string 'rift.terminal-job/1' 'async terminal response protocol'
+    require_dex_string 'instanceEpoch' 'async terminal instance identity'
+    require_dex_string 'outputPageBytes' 'async terminal output page contract'
+  fi
 fi
 
 # Generic MCP event-bus and relay diagnostics must survive in the signed DEX.

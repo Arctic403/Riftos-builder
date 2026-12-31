@@ -1,3 +1,9 @@
+## CURRENT RHC development — 2026-12-31 (scope: local terminal)
+
+Resume RHC.02F.11B — Host candidate publication and manual build qualification. See RiftOS-main/docs/RIFTSHELL_LOCAL_TERMINAL_HANDOFF.md for exact evidence. Host async scheduler, authenticated IPC and optional V5 ABI are source candidates; Shell V24 controller implemented, static/simulated regressions 53/53 passed, external Builder V13 RAPP packaged. Actual Kotlin compilation, signed APK and ARM32 runtime qualification pending. Preserve Host #823 rollback, Core 0.6.44, Shell V23 and external Builder V12. Native compiler/script adapters remain pending. Historical sections below are not the current resume point.
+
+GitHub Builder conditional async terminal source and signed DEX checks added; source marker parity verified, full execution pending manual worker. No workflow or signing changes.
+
 ## 2026-11-12 — Native RiftShell file-transfer release gates
 
 The native RiftOS Host now supports Core-approved `tool file import|export|status|cancel` commands, so MCP can transfer full Blockbench models without tapping the graphical RiftShell terminal. The existing Builder **already** checks out the requested RiftOS commit and compiles the updated `RiftNativeShell.kt`; no dependency, workflow, build configuration, or Core/Shell payload change is needed.

@@ -216,5 +216,19 @@ if terminal_path.exists() or 'RiftTerminalRouter' in shell:
         if not (root / relative).is_file():
             fail("terminal regression source missing: " + relative)
 
+# Optional asynchronous terminal ABI: preserve historical Host builds.
+owners = {
+    "RiftShellComponentAbiV1.kt": ("interface RiftShellPlatformServicesV5", "fun terminalJob(request: JSONObject)", "client.terminalJob(request)"),
+    "RiftCoreSurfaceIpcProvider.kt": ("rift.terminal-job-request/1", "rift.terminal-job/1", "terminalProbeEpoch()", "terminalProbeStatus", "terminalProbeOutput", "terminalProbeCancel", "terminalProbeList", "outputPageBytes"),
+    "RiftShellCoreClient.kt": ("fun terminalJob", "rift.terminal-job-request/1", "rift.terminal-job/1", "instanceEpoch"),
+    "RiftNativeShell.kt": ("submitScoped", "terminalProbeJob", "terminalProbeOutput", "terminalProbeCancel", "terminalProbeList", "instanceEpoch"),
+    "RiftProtectedDexVerifier.kt": ("Lcom/riftos/app/RiftShellPlatformServicesV5;",),
+}
+owner_sources = {name: shell_path.with_name(name).read_text(encoding="utf-8") for name in owners}
+if any("RiftShellPlatformServicesV5" in source or "rift.terminal-job-request/1" in source or "terminalProbeEpoch" in source for source in owner_sources.values()):
+    for name, markers in owners.items():
+        for marker in markers:
+            expect(owner_sources[name], marker, "async terminal contract missing: " + name + ": " + marker)
+
 print("PASS: native RiftShell Generic Tool CLI uses selected Core consent and "
       "bounded provider-only requests (source/contract checks)")
