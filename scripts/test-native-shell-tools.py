@@ -41,8 +41,8 @@ def disallow(text: str, value: str, label: str) -> None:
 
 expect(shell, '"tool" -> genericToolCommand(raw, cwd)',
        "native command dispatch missing")
-expect(shell, '"workspace push", "tool list", "tool call"',
-       "supported-op list not updated")
+for command in ("workspace push", "tool list", "tool call"):
+    expect(shell, '"' + command + '"', "supported-op missing: " + command)
 expect(shell, "private fun genericToolCommand(raw: String, cwd: String): ShellOutcome",
        "tool shell handler missing")
 assert shell.count("private fun genericToolCommand(") == 1, "Duplicate tool handlers"
