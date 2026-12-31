@@ -430,6 +430,21 @@ else
   forbid_entry '^lib/[^/]+/libriftg4c_exec\.so$'
 fi
 
+# NB4.01B: require the exact Workspace read fixture when its operation exists.
+read_probe_source="android/app/src/main/jniLibs/armeabi-v7a/librift_nb401b_read.so"
+read_probe_entry="lib/armeabi-v7a/librift_nb401b_read.so"
+read_probe_sha="8f27db294147322021bfe0a7576bbb20e6497ce13ce25fc6e551a9aecdd5d6ae"
+read_probe_service="$SOURCE_DIR/android/app/src/main/java/com/riftos/app/RiftNativeExecutionProbeService.kt"
+if [ -f "$read_probe_service" ] && grep -Fq 'internal const val READ_WORKSPACE = RUN + 1' "$read_probe_service"; then
+  require_matches_source "$read_probe_entry" "$read_probe_source"
+  test "$(sha256sum "$SOURCE_DIR/$read_probe_source" | cut -d ' ' -f 1)" = "$read_probe_sha"
+  test "$(unzip -p "$APK" "$read_probe_entry" | sha256sum | cut -d ' ' -f 1)" = "$read_probe_sha"
+  forbid_entry '^lib/(arm64-v8a|x86|x86_64)/librift_nb401b_read\.so$'
+else
+  test ! -e "$SOURCE_DIR/$read_probe_source"
+  forbid_entry '^lib/[^/]+/librift_nb401b_read\.so$'
+fi
+
 badging="$($AAPT2 dump badging "$APK")"
 if grep -Fq 'application-debuggable' <<<"$badging"; then
   echo 'APK smoke check failed: release APK is marked debuggable.' >&2
