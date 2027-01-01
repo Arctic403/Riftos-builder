@@ -282,6 +282,23 @@ for rel, forbidden in (
     if forbidden in read(prefix + rel):
         fail("embedded fallback still reachable: " + rel + " / " + forbidden)
 
+# Manual Recovery must agree with the external-only boot contract.
+recovery_ui = read(prefix + "RiftManualRecoveryActivity.kt")
+recovery_store = read(prefix + "RiftManualRecoveryStore.kt")
+for marker in ('Restore embedded Core', 'Restore embedded RiftShell',
+               "the APK's embedded fallback"):
+    if marker in recovery_ui:
+        fail("unsupported manual Recovery UI target: " + marker)
+for marker in ('require(selection == "working-backup")',
+               '.put("firstInstallFallback", "none")',
+               'val restoreEmbeddedEnabled = false',
+               'writeProtectedPointer(context, component, backup)'):
+    if marker not in recovery_store:
+        fail("missing manual Recovery backup-only contract: " + marker)
+for marker in ('resetCoreToEmbedded(context)', 'resetShellToEmbedded(context)'):
+    if marker in recovery_store:
+        fail("manual Recovery can clear external selection: " + marker)
+
 for obsolete in ('.MainActivity', '.RiftAlternateGraphicalShellActivity',
                  '.RiftRemoteShellProbeActivity'):
     if 'android:name="' + obsolete + '"' in manifest:

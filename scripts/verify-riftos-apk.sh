@@ -552,6 +552,11 @@ for host_descriptor in \
   require_dex_string "Lcom/riftos/app/${host_descriptor};" "APK host owner ${host_descriptor}"
 done
 
+# Manual Recovery UI must not advertise a nonexistent embedded target.
+require_dex_string 'No embedded Core/Shell restore target is available in this build.' 'manual Recovery external-only status'
+forbid_dex_string 'Restore embedded Core' 'manual Recovery embedded Core button'
+forbid_dex_string 'Restore embedded RiftShell' 'manual Recovery embedded Shell button'
+
 # Exact final-DEX evidence: zero embedded Core and graphical Shell classes.
 # This must inspect the SIGNED APK rather than merely trusting Gradle lists.
 # RiftNativeShell itself is retained: it is the active MCP command service.
